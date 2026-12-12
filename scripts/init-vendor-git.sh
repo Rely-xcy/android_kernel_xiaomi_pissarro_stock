@@ -22,7 +22,7 @@ VENDOR_DIR="drivers/root"
 # 用其对应上游发布版本，管理器里显示的核心驱动版本名才是真实值。
 vendor_tag() {
     case "$1" in
-        resukisu) echo "v4.2.0" ;;
+        resukisu) echo "v4.2.0-rc3" ;;
         *) echo "" ;;
     esac
 }

@@ -76,10 +76,21 @@ include $(KSU_SRC)/tools/ddk_compatible.mk
 endif
 
 $(shell cd $(KSU_SRC); [ -f ../.git/shallow ] && $(GIT_BIN) fetch --unshallow)
+
+# 版本号只能来自 git 提交数，但 vendor 目录的 .git 是构建时由
+# scripts/init-vendor-git.sh 临时重建的，只有一个快照提交，
+# rev-list --count 恒为 1，得出无意义的 30701。
+# 改为：已知上游发布版本时直接固定 code，否则才回退到提交数推算。
+# 30200 对应上游 v4.2.0-rc3（上游约定：30000 + 本地版本 + 700）。
+KSU_VERSION_CODE_OVERRIDE := 30200
+ifneq ($(KSU_VERSION_CODE_OVERRIDE),)
+KSU_VERSION := $(KSU_VERSION_CODE_OVERRIDE)
+else
 KSU_LOCAL_VERSION := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-list --count HEAD)
 KSU_VERSION := $(shell expr 30000 + $(KSU_LOCAL_VERSION) + 700)
+endif
 
-KSU_TAG_NAME    := $(shell cd $(KSU_SRC); $(GIT_BIN) describe --abbrev=0 --tags 2>/dev/null || echo "v4.2.0")
+KSU_TAG_NAME    := $(shell cd $(KSU_SRC); $(GIT_BIN) describe --abbrev=0 --tags 2>/dev/null || echo "v4.2.0-rc3")
 KSU_COMMIT_SHA  := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
 ifneq ($(shell cd $(KSU_SRC); $(GIT_BIN) diff-index --quiet HEAD; echo $$?),0)
 KSU_COMMIT_SHA  := $(KSU_COMMIT_SHA)-dirty
