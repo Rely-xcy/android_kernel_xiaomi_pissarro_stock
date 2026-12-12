@@ -23,6 +23,15 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Initialize vendor git metadata
+        run: |
+          set -e
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          # drivers/root/resukisu/Kbuild 要求 ../.git 存在，并用 git describe
+          # 推导核心驱动版本名；git 不提交嵌套 .git，必须就地重建。
+          sh scripts/init-vendor-git.sh
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -65,13 +74,29 @@ jobs:
                CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
                ${DEVICE}_user_defconfig
 
+          ./scripts/kconfig/merge_config.sh -O out \
+               out/.config arch/arm64/configs/rely.config
+
+          make O=out ARCH=$ARCH SUBARCH=$SUBARCH \
+               CC=clang \
+               CLANG_TRIPLE=aarch64-linux-gnu- \
+               CROSS_COMPILE=aarch64-linux-gnu- \
+               CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+               olddefconfig
+
+          echo "=== required config ==="
+          for sym in CONFIG_ROOT CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SUS_KSTAT; do
+            grep -qE "^$sym=y" out/.config || { echo "::error::$sym missing in .config"; exit 1; }
+            echo "$sym=y"
+          done
+
           set +e
           make -j"$(nproc)" O=out ARCH=$ARCH SUBARCH=$SUBARCH \
                CC=clang \
                CLANG_TRIPLE=aarch64-linux-gnu- \
                CROSS_COMPILE=aarch64-linux-gnu- \
                CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-               Image.gz 2>&1 | tee build.log
+               Image.gz System.map 2>&1 | tee build.log
           build_status=${PIPESTATUS[0]}
           set -e
           if [ "$build_status" -ne 0 ]; then
@@ -94,12 +119,46 @@ jobs:
           gzip -t out/arch/arm64/boot/Image.gz
           echo "=== kernel release ==="
           cat out/include/config/kernel.release
+          echo "=== susfs symbols ==="
+          test -f out/fs/susfs.o
+          test -f out/System.map
+          grep -q 'susfs_get_enabled_features' out/System.map
+          grep -q 'ksu_handle_execveat' out/System.map
+          grep -q 'susfs_security_context_to_sid' out/System.map
+          echo OK
+
+      - name: Package AnyKernel3 zip
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE"
+          DATE=$(date '+%Y%m%d-%H%M')
+          ZIPNAME="RelyKernel-Stock186-${DEVICE}-${DATE}.zip"
+          git clone --depth=1 --branch=hydrogen-4.14.y \
+            https://github.com/pissarro-development/anykernel3.git anykernel3/
+          cp prebuilts/dtbo.img anykernel3/
+          cp prebuilts/dtb.img anykernel3/
+          cp out/arch/arm64/boot/Image.gz anykernel3/
+          (cd anykernel3 && zip -r9 "../$ZIPNAME" ./* -x '*.git*' README.md '*placeholder')
+          mkdir -p artifacts
+          mv "$ZIPNAME" artifacts/
+          ls -l artifacts/
+
+      - name: Audit AnyKernel3 artifact
+        run: |
+          set -euo pipefail
+          ZIP=$(find artifacts -maxdepth 1 -type f -name '*.zip' -print -quit)
+          test -n "$ZIP"
+          unzip -t "$ZIP"
+          unzip -Z1 "$ZIP" | grep -q '^Image.gz$'
+          unzip -Z1 "$ZIP" | grep -q '^dtb.img$'
+          unzip -Z1 "$ZIP" | grep -q '^dtbo.img$'
+          sha256sum "$ZIP"
 
       - name: Upload kernel image
         uses: actions/upload-artifact@v4
         with:
-          name: stock-image
+          name: rely-kernel-stock186
           path: |
-            out/arch/arm64/boot/Image.gz
+            artifacts/*.zip
             out/include/config/kernel.release
           retention-days: 30
