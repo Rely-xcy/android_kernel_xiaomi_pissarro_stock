@@ -72,6 +72,9 @@
 #include <linux/oom.h>
 
 #include <trace/events/kmem.h>
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+#include <linux/susfs_def.h>
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 
 #include <asm/io.h>
 #include <asm/mmu_context.h>
