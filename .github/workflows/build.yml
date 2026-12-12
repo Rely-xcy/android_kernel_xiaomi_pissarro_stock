@@ -85,10 +85,20 @@ jobs:
                olddefconfig
 
           echo "=== required config ==="
-          for sym in CONFIG_ROOT CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SUS_KSTAT; do
+          for sym in CONFIG_ROOT CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SUS_KSTAT CONFIG_ARM64_CRYPTO CONFIG_CRYPTO_ZSTD CONFIG_CRYPTO_AES_ARM64_CE; do
             grep -qE "^$sym=y" out/.config || { echo "::error::$sym missing in .config"; exit 1; }
             echo "$sym=y"
           done
+
+          # 应用内「管理管理器」依赖 dynamic_manager.o（无条件编入）且不能被
+          # KSU_DISABLE_MANAGER 关掉；多管理器签名识别独立，应保持关闭。
+          grep -q '^CONFIG_ZRAM_DEFAULT_COMP_ALGO="zstd"' out/.config \
+            || { echo "::error::zram default algo is not zstd"; exit 1; }
+          grep -qE '^# CONFIG_KSU_DISABLE_MANAGER is not set' out/.config \
+            || { echo "::error::KSU_DISABLE_MANAGER must stay off"; exit 1; }
+          grep -qE '^# CONFIG_KSU_MULTI_MANAGER_SUPPORT is not set' out/.config \
+            || { echo "::error::KSU_MULTI_MANAGER_SUPPORT must stay off"; exit 1; }
+          echo "manager: in-app management on, multi-manager signatures off"
 
           set +e
           make -j"$(nproc)" O=out ARCH=$ARCH SUBARCH=$SUBARCH \
