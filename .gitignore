@@ -1,0 +1,6 @@
+out/
+*.o
+*.a
+build.log
+artifacts/
+.ccache/
