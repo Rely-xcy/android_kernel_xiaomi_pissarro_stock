@@ -9,16 +9,7 @@ if ROOT
 
 choice
     prompt "Root Solution Provider"
-    default ROOT_KSN
-
-config ROOT_KSU
-    bool "backslashxx/KernelSU solution support"
-    select KSU
-
-config ROOT_KSN
-    bool "KernelSU-Next solution support"
-    select KSU
-    select KSU_MANUAL_HOOK
+    default ROOT_RSS
 
 config ROOT_RSS
     bool "Rely root solution (BakaSU kernel source)"
@@ -27,16 +18,10 @@ config ROOT_RSS
 
 endchoice
 
-if ROOT_KSU
-source "drivers/root/kernelsu/Kconfig"
-endif
-
-if ROOT_KSN
-source "drivers/root/kernelsu-next/Kconfig"
-endif
-
-if ROOT_RSS
+# 本树只移植了 BakaSU 内核侧。原 Kconfig 还 source 了
+# drivers/root/kernelsu/ 与 drivers/root/kernelsu-next/，这两个是
+# rely-kernel 里的符号链接目标，未随本树导入，保留会导致 kconfig
+# 直接报 "can't open file"。
 source "drivers/root/resukisu/Kconfig"
-endif
 
 endif # ROOT
