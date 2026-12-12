@@ -31,6 +31,19 @@ config ZRAM_WRITEBACK
 
 	 See Documentation/blockdev/zram.txt for more information.
 
+config ZRAM_DEFAULT_COMP_ALGO
+	string "Default zram compression algorithm"
+	depends on ZRAM
+	default "zstd" if CRYPTO_ZSTD
+	default "lz4" if CRYPTO_LZ4
+	default "lzo"
+	help
+	  Compression backend zram picks when a device is created, before
+	  userspace writes to /sys/block/zramX/compressor. Must name one of
+	  the backends compiled in by CONFIG_CRYPTO_{LZO,LZ4,LZ4HC,ZSTD,842}.
+	  zstd compresses better than lzo at a higher CPU cost; on this SoC
+	  the tradeoff usually favors zstd for swap.
+
 config ZRAM_MEMORY_TRACKING
 	bool "Track zRam block status"
 	depends on ZRAM && DEBUG_FS
