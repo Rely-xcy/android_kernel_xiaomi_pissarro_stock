@@ -67,25 +67,24 @@ jobs:
           export SUBARCH=arm64
           cd "$GITHUB_WORKSPACE"
 
-          make O=out ARCH=$ARCH SUBARCH=$SUBARCH \
-               CC=clang \
-               CLANG_TRIPLE=aarch64-linux-gnu- \
-               CROSS_COMPILE=aarch64-linux-gnu- \
-               CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-               ${DEVICE}_user_defconfig
+          # 本树 CONFIG_LTO_CLANG=y。Makefile:655 在 ld-name 不是 lld 时
+          # 会强制 LD := $(CROSS_COMPILE)ld.gold 并要求 LLVMgold.so 插件；
+          # 镜像里没有 aarch64-linux-gnu-ld.gold，会直接断在链接阶段。
+          # 显式给 LD=ld.lld，让 ld-name 变 lld，走 clang/LTO 的原生路径。
+          MAKE_VARS="ARCH=$ARCH SUBARCH=$SUBARCH CC=clang LD=ld.lld
+               CLANG_TRIPLE=aarch64-linux-gnu-
+               CROSS_COMPILE=aarch64-linux-gnu-
+               CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+
+          make O=out $MAKE_VARS ${DEVICE}_user_defconfig
 
           ./scripts/kconfig/merge_config.sh -O out \
                out/.config arch/arm64/configs/rely.config
 
-          make O=out ARCH=$ARCH SUBARCH=$SUBARCH \
-               CC=clang \
-               CLANG_TRIPLE=aarch64-linux-gnu- \
-               CROSS_COMPILE=aarch64-linux-gnu- \
-               CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-               olddefconfig
+          make O=out $MAKE_VARS olddefconfig
 
           echo "=== required config ==="
-          for sym in CONFIG_ROOT CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SUS_KSTAT CONFIG_ARM64_CRYPTO CONFIG_CRYPTO_ZSTD CONFIG_CRYPTO_AES_ARM64_CE; do
+          for sym in CONFIG_ROOT CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SUS_KSTAT CONFIG_ARM64_CRYPTO CONFIG_CRYPTO_ZSTD CONFIG_CRYPTO_SHA1_ARM64_CE CONFIG_CRYPTO_GHASH_ARM64_CE CONFIG_CRYPTO_CRC32_ARM64_CE; do
             grep -qE "^$sym=y" out/.config || { echo "::error::$sym missing in .config"; exit 1; }
             echo "$sym=y"
           done
@@ -101,12 +100,7 @@ jobs:
           echo "manager: in-app management on, multi-manager signatures off"
 
           set +e
-          make -j"$(nproc)" O=out ARCH=$ARCH SUBARCH=$SUBARCH \
-               CC=clang \
-               CLANG_TRIPLE=aarch64-linux-gnu- \
-               CROSS_COMPILE=aarch64-linux-gnu- \
-               CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-               Image.gz System.map 2>&1 | tee build.log
+          make -j"$(nproc)" O=out $MAKE_VARS Image.gz 2>&1 | tee build.log
           build_status=${PIPESTATUS[0]}
           set -e
           if [ "$build_status" -ne 0 ]; then
@@ -125,16 +119,19 @@ jobs:
       - name: Audit outputs
         run: |
           set -euo pipefail
+          export PATH="$TC_DIR/${{ env.CLANG_VERSION }}/bin:$PATH"
           test -f out/arch/arm64/boot/Image.gz
           gzip -t out/arch/arm64/boot/Image.gz
           echo "=== kernel release ==="
           cat out/include/config/kernel.release
-          echo "=== susfs symbols ==="
+          # Image.gz 目标不会生成 System.map，符号直接从 vmlinux 读。
+          echo "=== susfs/ksu symbols ==="
           test -f out/fs/susfs.o
-          test -f out/System.map
-          grep -q 'susfs_get_enabled_features' out/System.map
-          grep -q 'ksu_handle_execveat' out/System.map
-          grep -q 'susfs_security_context_to_sid' out/System.map
+          test -f out/vmlinux
+          for sym in susfs_get_enabled_features ksu_handle_execveat susfs_security_context_to_sid ksu_handle_dynamic_manager; do
+            llvm-nm out/vmlinux | grep -qw "$sym" || { echo "::error::$sym not in vmlinux"; exit 1; }
+            echo "  $sym present"
+          done
           echo OK
 
       - name: Package AnyKernel3 zip
