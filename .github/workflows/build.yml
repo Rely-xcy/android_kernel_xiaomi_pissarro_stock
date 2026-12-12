@@ -1,0 +1,105 @@
+name: Build Stock Kernel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+env:
+  DEVICE: pissarro
+  CLANG_VERSION: clang-r383902
+  TC_DIR: /opt/toolchains
+
+jobs:
+  build:
+    name: Build Stock
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libssl-dev libelf-dev \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf \
+            zip unzip python3 rsync cpio
+
+      - name: Cache AOSP clang toolchain
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TC_DIR }}
+          key: aosp-clang-${{ env.CLANG_VERSION }}
+
+      - name: Fetch AOSP clang toolchain
+        run: |
+          set -e
+          mkdir -p "$TC_DIR"
+          if [ ! -d "$TC_DIR/${{ env.CLANG_VERSION }}" ]; then
+            git clone --depth=1 --branch=android-11.0.0_r46 \
+              https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 \
+              "$TC_DIR/.tmp"
+            mv "$TC_DIR/.tmp/${{ env.CLANG_VERSION }}" "$TC_DIR"
+            rm -rf "$TC_DIR/.tmp"
+          fi
+          echo "$TC_DIR/${{ env.CLANG_VERSION }}/bin" >> "$GITHUB_PATH"
+
+      - name: Build kernel
+        run: |
+          set -e
+          export PATH="$TC_DIR/${{ env.CLANG_VERSION }}/bin:$PATH"
+          export ARCH=arm64
+          export SUBARCH=arm64
+          cd "$GITHUB_WORKSPACE"
+
+          make O=out ARCH=$ARCH SUBARCH=$SUBARCH \
+               CC=clang \
+               CLANG_TRIPLE=aarch64-linux-gnu- \
+               CROSS_COMPILE=aarch64-linux-gnu- \
+               CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+               ${DEVICE}_user_defconfig
+
+          set +e
+          make -j"$(nproc)" O=out ARCH=$ARCH SUBARCH=$SUBARCH \
+               CC=clang \
+               CLANG_TRIPLE=aarch64-linux-gnu- \
+               CROSS_COMPILE=aarch64-linux-gnu- \
+               CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+               Image.gz 2>&1 | tee build.log
+          build_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$build_status" -ne 0 ]; then
+            echo "::error::kernel build failed (exit $build_status)"
+            N=0
+            while IFS= read -r line; do
+              [ -z "$line" ] && continue
+              echo "::error::${line:0:800}"
+              N=$((N + 1))
+              [ "$N" -ge 10 ] && break
+            done <<< "$(grep -aE 'error:|Error [0-9]+|undefined reference|No rule to make target' build.log | head -n 10 | tr -d '\r')"
+            exit 1
+          fi
+          echo "kernel.release = $(cat out/include/config/kernel.release)"
+
+      - name: Audit outputs
+        run: |
+          set -euo pipefail
+          test -f out/arch/arm64/boot/Image.gz
+          gzip -t out/arch/arm64/boot/Image.gz
+          echo "=== kernel release ==="
+          cat out/include/config/kernel.release
+
+      - name: Upload kernel image
+        uses: actions/upload-artifact@v4
+        with:
+          name: stock-image
+          path: |
+            out/arch/arm64/boot/Image.gz
+            out/include/config/kernel.release
+          retention-days: 30
