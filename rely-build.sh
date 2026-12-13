@@ -44,13 +44,62 @@ say "可用空间 ${FREE_GB}GB（源码约 1GB，构建产物约 4-6GB）"
 # 4.14 的 Makefile:655 在 ld-name 不是 lld 时会改去用
 # $(CROSS_COMPILE)ld.gold，Termux 没有那个二进制，所以必须显式 LD=ld.lld。
 say "安装构建依赖"
-pkg update -y >/dev/null 2>&1 || true
-pkg install -y \
-    clang lld llvm binutils \
-    make bison flex bc \
-    openssl libelf \
-    git python3 rsync cpio zip unzip curl \
-    || die "依赖安装失败（可先执行 pkg update 后重试）"
+
+PKGS="clang lld llvm binutils make bison flex bc openssl libelf git python3 rsync cpio zip unzip curl"
+
+# Termux 的 pkg/apt 在镜像同步期间会报
+#   File has unexpected size (598279 != 596768)
+# 导致索引校验失败（Packages 文件正在被镜像改写）。这是临时故障，
+# 重试通常就能过；连续失败则换一个镜像源再来。
+install_deps() {
+    pkg update -y >/dev/null 2>&1 || true
+    # shellcheck disable=SC2086
+    pkg install -y $PKGS
+}
+
+DEPS_OK=0
+for attempt in 1 2 3; do
+    say "安装依赖（第 $attempt 次尝试）"
+    if install_deps; then
+        DEPS_OK=1
+        break
+    fi
+    warn "第 $attempt 次失败：镜像索引不同步，稍后重试"
+    [ "$attempt" -lt 3 ] && sleep 10
+done
+
+APT_LIST="$PREFIX/etc/apt/sources.list"
+APT_BAK="$APT_LIST.rely-bak"
+
+if [ "$DEPS_OK" -ne 1 ]; then
+    say "换源重试（termux-change-repo 会进入交互，这里直接改 sources.list）"
+    # 先备份：万一所有镜像都不通，下面会把原文件还回去，
+    # 避免把用户的 sources.list 留在不可用的镜像上。
+    [ -f "$APT_BAK" ] || cp -f "$APT_LIST" "$APT_BAK" 2>/dev/null || true
+
+    for MIRROR in \
+        "https://mirrors.tuna.tsinghua.edu.cn/termux/termux-main" \
+        "https://mirrors.ustc.edu.cn/termux/termux-main" \
+        "https://mirrors.cloud.tencent.com/termux/termux-main" \
+        "https://repo.huaweicloud.com/repository/termux" ; do
+        warn "尝试镜像 $MIRROR"
+        sed -i "s#^deb .*#deb $MIRROR stable main#" \
+            "$APT_LIST" 2>/dev/null || continue
+        rm -rf "$PREFIX/var/lib/apt/lists"/* 2>/dev/null || true
+        if install_deps; then
+            DEPS_OK=1
+            break
+        fi
+    done
+fi
+
+if [ "$DEPS_OK" -ne 1 ]; then
+    if [ -f "$APT_BAK" ]; then
+        cp -f "$APT_BAK" "$APT_LIST" 2>/dev/null || true
+        warn "已还原原来的 sources.list"
+    fi
+    die "依赖安装失败（镜像同步中）。手动执行 termux-change-repo 换源后重跑本脚本"
+fi
 
 for t in clang ld.lld make bison flex bc git curl; do
     command -v "$t" >/dev/null 2>&1 || die "缺少：$t"
