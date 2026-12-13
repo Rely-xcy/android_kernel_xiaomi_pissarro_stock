@@ -10,8 +10,33 @@
 #define EXPECTED_HASH_BAKASU "d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64"
 
 // KOWX712/KernelSU
+// 未实测：该仓库没有发布 APK（只有 actions artifact，无 manager 安装包），
+// 无法按内核同款算法复算。数值沿用上游多份 manager_sign.h 的一致取值。
 #define EXPECTED_SIZE_KOWX712 0x375
 #define EXPECTED_HASH_KOWX712 "484fcba6e6c43b1fb09700633bf2fb4758f13cb0b2f4457b80d075084b26c588"
+
+// SukiSU-Ultra/SukiSU-Ultra（现名 SukiSU-Nova/SukiSU-Nova）
+// 哈希取自仍在用 SukiSU-Ultra 命名时期公布的管理器证书；上游改名不改签名。
+#define EXPECTED_SIZE_SUKISU 0x35c
+#define EXPECTED_HASH_SUKISU "947ae944f3de4ed4c21a7e4f7953ecf351bfa2b36239da37a34111ad29993eef"
+
+// rsuntk/KernelSU
+// 未实测：仓库无 tag、无 release、无 artifact，取不到 manager APK。
+// 数值沿用上游 manager_sign.h 的一致取值。
+#define EXPECTED_SIZE_RSUNTK 0x396
+#define EXPECTED_HASH_RSUNTK "f415f4ed9435427e1fdf7f1fccd4dbc07b3d6b8751e4dbcec6f19671f427870b"
+
+// 5ec1cff/KernelSU
+#define EXPECTED_SIZE_5EC1CFF 384
+#define EXPECTED_HASH_5EC1CFF "7e0c6d7278a3bb8e364e0fcba95afaf3666cf5ff3c245a3b63c8833bd0445cc4"
+
+// XingChenRS/SakiSU
+#define EXPECTED_SIZE_SAKISU 0x310
+#define EXPECTED_HASH_SAKISU "f5391718452b269336a4cf0077b2fc4f9ae91253f061126a2708d5017134287c"
+
+// terebiko/KittiSU
+#define EXPECTED_SIZE_KITTISU 0x0390
+#define EXPECTED_HASH_KITTISU "8a38ea45034a145e29234c4927743b088ef502441f8d24583a1a18f20e4c879a"
 
 typedef struct {
     unsigned size;

@@ -2,7 +2,8 @@
 VERSION = 4
 PATCHLEVEL = 14
 SUBLEVEL = 186
-EXTRAVERSION =
+# Rely: 版本标识，替换上游空值
+EXTRAVERSION = -Rely
 NAME = Petit Gorille
 
 # *DOCUMENTATION*

@@ -77,18 +77,26 @@ endif
 
 $(shell cd $(KSU_SRC); [ -f ../.git/shallow ] && $(GIT_BIN) fetch --unshallow)
 
-# 版本号只能来自 git 提交数，但 vendor 目录的 .git 是构建时由
-# scripts/init-vendor-git.sh 临时重建的，只有一个快照提交，
-# rev-list --count 恒为 1，得出无意义的 30701。
-# 改为：已知上游发布版本时直接固定 code，否则才回退到提交数推算。
-# 30200 对应上游 v4.2.0-rc3（上游约定：30000 + 本地版本 + 700）。
-KSU_VERSION_CODE_OVERRIDE := 30200
-ifneq ($(KSU_VERSION_CODE_OVERRIDE),)
-KSU_VERSION := $(KSU_VERSION_CODE_OVERRIDE)
+# 版本号规则（与上游一致）：KSU_VERSION = 30000 + 提交数 + 700。
+#
+# 直接 rev-list --count HEAD 在本工程不可用：vendor 目录的 .git 由
+# scripts/init-vendor-git.sh 在构建时临时重建，只有一个快照提交，
+# 算出来恒为 1（30701），与发布版差得很远。
+#
+# 所以取真实值：init-vendor-git.sh 联网时会从上游仓库读到对应 tag 处的
+# 真实提交数，写进本地 tag 注释，这里优先读它。
+# 已验证：v4.2.0-rc3 处 4471 个提交，30000+4471+700 = 35171，
+# 与官方 APK 文件名里的 35171 完全一致。
+KSU_VERSION_FROM_TAG := $(shell cd $(KSU_SRC); \
+    $(GIT_BIN) tag -l --format='%(contents:subject)' 2>/dev/null \
+    | sed -n 's/.*commits=([0-9][0-9]*).*/\1/p' | head -1)
+
+ifeq ($(KSU_VERSION_FROM_TAG),)
+KSU_LOCAL_VERSION := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-list --count HEAD 2>/dev/null || echo 0)
 else
-KSU_LOCAL_VERSION := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-list --count HEAD)
-KSU_VERSION := $(shell expr 30000 + $(KSU_LOCAL_VERSION) + 700)
+KSU_LOCAL_VERSION := $(KSU_VERSION_FROM_TAG)
 endif
+KSU_VERSION := $(shell expr 30000 + $(KSU_LOCAL_VERSION) + 700)
 
 KSU_TAG_NAME    := $(shell cd $(KSU_SRC); $(GIT_BIN) describe --abbrev=0 --tags 2>/dev/null || echo "v4.2.0-rc3")
 KSU_COMMIT_SHA  := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
