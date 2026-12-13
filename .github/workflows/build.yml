@@ -128,6 +128,11 @@ jobs:
           echo "=== susfs/ksu symbols ==="
           test -f out/fs/susfs.o
           test -f out/vmlinux
+          # 诊断：区分「符号没编进 vmlinux」和「LTO 内联后符号被删」。
+          echo "=== susfs symbols in vmlinux ==="
+          llvm-nm out/vmlinux | grep -c 'susfs' || true
+          echo "=== susfs_get_enabled_features in fs/susfs.o ==="
+          llvm-nm out/fs/susfs.o | grep -w 'susfs_get_enabled_features' || echo "(not in object either)"
           for sym in susfs_get_enabled_features ksu_handle_execveat susfs_security_context_to_sid ksu_handle_dynamic_manager; do
             llvm-nm out/vmlinux | grep -qw "$sym" || { echo "::error::$sym not in vmlinux"; exit 1; }
             echo "  $sym present"

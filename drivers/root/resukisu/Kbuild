@@ -87,9 +87,12 @@ $(shell cd $(KSU_SRC); [ -f ../.git/shallow ] && $(GIT_BIN) fetch --unshallow)
 # 真实提交数，写进本地 tag 注释，这里优先读它。
 # 已验证：v4.2.0-rc3 处 4471 个提交，30000+4471+700 = 35171，
 # 与官方 APK 文件名里的 35171 完全一致。
+# 注意：这里不能用 sed 的 \(...\) 捕获组写法。那是 BRE 语法，在 Make 的
+# $(shell) 里实测取不到值，版本号会静默回落到 30701。改用 grep -o + cut，
+# 整条管道不含反斜杠，不受 Make 转义影响。
 KSU_VERSION_FROM_TAG := $(shell cd $(KSU_SRC); \
     $(GIT_BIN) tag -l --format='%(contents:subject)' 2>/dev/null \
-    | sed -n 's/.*commits=([0-9][0-9]*).*/\1/p' | head -1)
+    | grep -o 'commits=[0-9][0-9]*' | head -1 | cut -d= -f2)
 
 ifeq ($(KSU_VERSION_FROM_TAG),)
 KSU_LOCAL_VERSION := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-list --count HEAD 2>/dev/null || echo 0)
