@@ -139,14 +139,30 @@ jobs:
             echo "::error::vmlinux has no susfs symbols, fs/susfs.o was not linked"
             exit 1
           fi
-          OBJS="out/fs/susfs.o out/security/selinux/ss/services.o
-                out/drivers/root/resukisu/feature/sucompat.o
-                out/drivers/root/resukisu/supercall/dispatch.o"
+          # 逐个文件检查：不要把多个 .o 塞进一条 llvm-nm | grep。本步骤开着
+          # set -euo pipefail，任一路径不存在都会让 llvm-nm 返回非零，
+          # pipefail 随即让整条管道失败，兜底分支永远进不去。
           for sym in susfs_get_enabled_features ksu_handle_execveat susfs_security_context_to_sid ksu_handle_dynamic_manager; do
             if llvm-nm out/vmlinux | grep -qw "$sym"; then
               echo "  $sym present in vmlinux"
-            elif llvm-nm $OBJS 2>/dev/null | grep -qw "$sym"; then
-              echo "  $sym built (LTO inlined it out of vmlinux)"
+              continue
+            fi
+            found=""
+            for o in out/fs/susfs.o \
+                     out/security/selinux/ss/services.o \
+                     out/drivers/root/resukisu/feature/sucompat.o \
+                     out/drivers/root/resukisu/supercall/dispatch.o; do
+              if [ ! -f "$o" ]; then
+                echo "    (missing object: $o)"
+                continue
+              fi
+              if llvm-nm "$o" 2>/dev/null | grep -qw "$sym"; then
+                found="$o"
+                break
+              fi
+            done
+            if [ -n "$found" ]; then
+              echo "  $sym built in $found (LTO inlined it out of vmlinux)"
             else
               echo "::error::$sym not built"
               exit 1
