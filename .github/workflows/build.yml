@@ -95,9 +95,9 @@ jobs:
             || { echo "::error::zram default algo is not zstd"; exit 1; }
           grep -qE '^# CONFIG_KSU_DISABLE_MANAGER is not set' out/.config \
             || { echo "::error::KSU_DISABLE_MANAGER must stay off"; exit 1; }
-          grep -qE '^# CONFIG_KSU_MULTI_MANAGER_SUPPORT is not set' out/.config \
-            || { echo "::error::KSU_MULTI_MANAGER_SUPPORT must stay off"; exit 1; }
-          echo "manager: in-app management on, multi-manager signatures off"
+          grep -qE '^CONFIG_KSU_MULTI_MANAGER_SUPPORT=y' out/.config \
+            || { echo "::error::KSU_MULTI_MANAGER_SUPPORT must stay on"; exit 1; }
+          echo "manager: in-app management on, multi-manager signatures on"
 
           set +e
           make -j"$(nproc)" O=out $MAKE_VARS Image.gz 2>&1 | tee build.log
