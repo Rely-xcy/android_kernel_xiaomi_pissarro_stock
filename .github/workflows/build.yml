@@ -128,14 +128,29 @@ jobs:
           echo "=== susfs/ksu symbols ==="
           test -f out/fs/susfs.o
           test -f out/vmlinux
-          # 诊断：区分「符号没编进 vmlinux」和「LTO 内联后符号被删」。
-          echo "=== susfs symbols in vmlinux ==="
-          llvm-nm out/vmlinux | grep -c 'susfs' || true
-          echo "=== susfs_get_enabled_features in fs/susfs.o ==="
-          llvm-nm out/fs/susfs.o | grep -w 'susfs_get_enabled_features' || echo "(not in object either)"
+          # 这棵树用 CONFIG_LTO_CLANG=y，单调用点的函数会被内联进调用方，
+          # 符号随之从 vmlinux 消失，但代码确实编进去了。实测
+          # susfs_get_enabled_features 在 fs/susfs.o 里是 T（全局），vmlinux
+          # 里有 122 个 susfs 符号（含不会被内联的 static key），唯独它没有。
+          # 所以先确认 susfs 确实链进了 vmlinux，再允许符号在目标文件里。
+          susfs_in_vmlinux=$(llvm-nm out/vmlinux | grep -c 'susfs' || true)
+          echo "susfs symbols in vmlinux: $susfs_in_vmlinux"
+          if [ "$susfs_in_vmlinux" -eq 0 ]; then
+            echo "::error::vmlinux has no susfs symbols, fs/susfs.o was not linked"
+            exit 1
+          fi
+          OBJS="out/fs/susfs.o out/security/selinux/ss/services.o
+                out/drivers/root/resukisu/feature/sucompat.o
+                out/drivers/root/resukisu/supercall/dispatch.o"
           for sym in susfs_get_enabled_features ksu_handle_execveat susfs_security_context_to_sid ksu_handle_dynamic_manager; do
-            llvm-nm out/vmlinux | grep -qw "$sym" || { echo "::error::$sym not in vmlinux"; exit 1; }
-            echo "  $sym present"
+            if llvm-nm out/vmlinux | grep -qw "$sym"; then
+              echo "  $sym present in vmlinux"
+            elif llvm-nm $OBJS 2>/dev/null | grep -qw "$sym"; then
+              echo "  $sym built (LTO inlined it out of vmlinux)"
+            else
+              echo "::error::$sym not built"
+              exit 1
+            fi
           done
           echo OK
 
