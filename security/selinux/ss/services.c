@@ -3851,7 +3851,7 @@ static int susfs_security_context_to_sid_core(struct selinux_state *state,
 	if (!context_string)
 		return -ENOMEM;
 
-	if (!selinux_initialized(state)) {
+	if (!state->initialized) {
 		int i;
 
 		for (i = 1; i < SECINITSID_NUM; i++) {
@@ -3911,7 +3911,7 @@ void susfs_security_compute_av_user(struct selinux_state *state,
 
 	read_lock(&state->ss->policy_rwlock);
 	avd_init(state, avd);
-	if (!selinux_initialized(state))
+	if (!state->initialized)
 		goto allow;
 
 	policydb = &state->ss->policydb;
