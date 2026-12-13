@@ -26,7 +26,8 @@
 #ifndef ZSTD_DEPS_COMMON
 #define ZSTD_DEPS_COMMON
 
-#include <linux/limits.h>
+/* 4.14 has no linux/limits.h; INT_MAX and friends live in
+ * linux/kernel.h there, which ZSTD_DEPS_ASSERT below also pulls in. */
 #include <linux/stddef.h>
 
 #define ZSTD_memcpy(d,s,n) __builtin_memcpy((d),(s),(n))

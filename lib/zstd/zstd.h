@@ -18,7 +18,9 @@
 
 #include "zstd_errors.h" /* list of errors */
 #if !defined(ZSTD_H_ZSTD_STATIC_LINKING_ONLY)
-#include <linux/limits.h>   /* INT_MAX */
+/* 4.14 has no linux/limits.h; INT_MAX and friends live in
+ * linux/kernel.h there. */
+#include <linux/kernel.h>   /* INT_MAX */
 #endif /* ZSTD_STATIC_LINKING_ONLY */
 
 #if defined (__cplusplus)
