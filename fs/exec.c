@@ -1694,6 +1694,13 @@ static int exec_binprm(struct linux_binprm *bprm)
 }
 
 #ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+
+/*
+ * susfs_is_current_proc_no_su() 是 susfs_def.h 里的 static inline，
+ * open.c / stat.c 都 include 了那个头，这里原先漏了，调用点因此
+ * 触发 -Werror,-Wimplicit-function-declaration。
+ */
 extern struct static_key_true ksu_su_compat_enabled;
 extern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;
 extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr,
