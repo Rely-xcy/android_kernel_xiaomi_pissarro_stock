@@ -285,7 +285,7 @@ static int sel_mmap_handle_status(struct file *filp,
 			       size, vma->vm_page_prot);
 }
 
-static const struct file_operations sel_handle_status_ops = {
+const struct file_operations sel_handle_status_ops = {
 	.open		= sel_open_handle_status,
 	.read		= sel_read_handle_status,
 	.mmap		= sel_mmap_handle_status,
@@ -830,7 +830,10 @@ static ssize_t handle_sel_write_context(struct file *file, char *buf, size_t siz
 static ssize_t handle_sel_write_access(struct file *file, char *buf, size_t size);
 #endif
 
-static ssize_t (*write_op[])(struct file *, char *, size_t) = {
+/* selinux_hide 需要按地址找到这张表，所以不能是 static。
+ * 注意：这里不要在注释里写出带 static 前缀的完整声明，
+ * BakaSU 的 static_export_check.mk 是按整行文本 grep 的。 */
+ssize_t (*write_op[])(struct file *, char *, size_t) = {
 #ifdef CONFIG_KSU_SUSFS
 	[SEL_ACCESS] = handle_sel_write_access,
 #else
