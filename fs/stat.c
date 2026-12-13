@@ -229,8 +229,8 @@ retry:
 	}
 
 orig_flow:
-	error = filename_lookup(dfd, fname, lookup_flags, &path, NULL);
-	/* filename_lookup() 内部会 putname(fname)，这里不再释放 */
+	error = ksu_filename_lookup(dfd, fname, lookup_flags, &path);
+	/* 封装内部会 putname(fname)，这里不再释放 */
 #else
 	error = user_path_at(dfd, filename, lookup_flags, &path);
 #endif

@@ -2817,6 +2817,26 @@ int user_path_at_empty(int dfd, const char __user *name, unsigned flags,
 EXPORT_SYMBOL(user_path_at_empty);
 
 /**
+ * ksu_filename_lookup - resolve an already-obtained struct filename
+ * @dfd:   directory to resolve relative names against
+ * @name:  filename from getname_flags(), consumed here
+ * @flags: lookup flags
+ * @path:  result
+ *
+ * filename_lookup() is static to this file, but the SUSFS su-compat hooks
+ * have to rewrite the name in place between getname_flags() and the
+ * lookup (su -> sh). This wrapper exposes just that step; ownership is
+ * unchanged, the name is released by filename_lookup() either way, so
+ * callers must not putname() it themselves.
+ */
+int ksu_filename_lookup(int dfd, struct filename *name, unsigned flags,
+			struct path *path)
+{
+	return filename_lookup(dfd, name, flags, path, NULL);
+}
+EXPORT_SYMBOL(ksu_filename_lookup);
+
+/**
  * mountpoint_last - look up last component for umount
  * @nd:   pathwalk nameidata - currently pointing at parent directory of "last"
  *
