@@ -30,6 +30,14 @@
 #define CL_UNPRIVILEGED		0x40
 #define CL_COPY_MNT_NS_FILE	0x80
 
+/*
+ * SUSFS marks mounts cloned by copy_mnt_ns() so clone_mnt() can take the
+ * ksu branch that reuses old->mnt_id. 5.x has this flag; 4.14 does not,
+ * so it is defined here on the next free bit. CL_COPY_ALL is deliberately
+ * left alone: neither clone_mnt() nor copy_tree() consumes this bit.
+ */
+#define CL_COPY_MNT_NS		0x100
+
 #define CL_COPY_ALL		(CL_COPY_UNBINDABLE | CL_COPY_MNT_NS_FILE)
 
 static inline void set_mnt_shared(struct mount *mnt)

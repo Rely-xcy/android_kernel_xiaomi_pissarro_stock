@@ -6369,7 +6369,7 @@ static int susfs_selinux_setprocattr(const char *name, void *value, size_t size)
 					audit_size = size - 1;
 				else
 					audit_size = size;
-				ab = audit_log_start(audit_context(),
+				ab = audit_log_start(current->audit_context,
 						     GFP_ATOMIC,
 						     AUDIT_SELINUX_ERR);
 				if (!ab)
@@ -6398,7 +6398,7 @@ static int susfs_selinux_setprocattr(const char *name, void *value, size_t size)
 	   operation.  See selinux_bprm_set_creds for the execve
 	   checks and may_create for the file creation checks. The
 	   operation will then fail if the context is not permitted. */
-	tsec = selinux_cred(new);
+	tsec = new->security;
 	if (!strcmp(name, "exec")) {
 		tsec->exec_sid = sid;
 	} else if (!strcmp(name, "fscreate")) {
