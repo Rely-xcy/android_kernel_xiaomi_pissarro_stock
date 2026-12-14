@@ -178,6 +178,12 @@ jobs:
           ZIPNAME="RelyKernel-Stock186-${DEVICE}-${DATE}.zip"
           git clone --depth=1 --branch=hydrogen-4.14.y \
             https://github.com/pissarro-development/anykernel3.git anykernel3/
+          # 模板自带的 kernel.string 还是上游的名字，改成本构建的真实版本。
+          # 版本号取自 out/include/config/kernel.release，不写死。
+          RELEASE=$(cat out/include/config/kernel.release)
+          sed -i "s|^kernel.string=.*|kernel.string=Rely Kernel ${RELEASE} @ Rely-xcy|" \
+            anykernel3/anykernel.sh
+          grep -n '^kernel.string=' anykernel3/anykernel.sh
           cp prebuilts/dtbo.img anykernel3/
           cp prebuilts/dtb.img anykernel3/
           cp out/arch/arm64/boot/Image.gz anykernel3/
