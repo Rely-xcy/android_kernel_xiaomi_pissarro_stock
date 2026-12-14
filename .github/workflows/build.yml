@@ -184,8 +184,11 @@ jobs:
           sed -i "s|^kernel.string=.*|kernel.string=Rely Kernel ${RELEASE} @ Rely-xcy|" \
             anykernel3/anykernel.sh
           grep -n '^kernel.string=' anykernel3/anykernel.sh
-          cp prebuilts/dtbo.img anykernel3/
-          cp prebuilts/dtb.img anykernel3/
+          # Kernel-only package: do not overwrite the device's DTB or DTBO.
+          # The repository blobs have no verified match to the user's installed
+          # ROM. Removing any template copies makes AK3 preserve the DTB inside
+          # boot and skip the dtbo flash path.
+          rm -f anykernel3/dtb anykernel3/dtb.img anykernel3/dtbo anykernel3/dtbo.img
           cp out/arch/arm64/boot/Image.gz anykernel3/
           (cd anykernel3 && zip -r9 "../$ZIPNAME" ./* -x '*.git*' README.md '*placeholder')
           mkdir -p artifacts
@@ -199,8 +202,11 @@ jobs:
           test -n "$ZIP"
           unzip -t "$ZIP"
           unzip -Z1 "$ZIP" | grep -q '^Image.gz$'
-          unzip -Z1 "$ZIP" | grep -q '^dtb.img$'
-          unzip -Z1 "$ZIP" | grep -q '^dtbo.img$'
+          if unzip -Z1 "$ZIP" | grep -qE '(^|/)(dtb|dtbo)(\.img)?$'; then
+            echo "::error::DTB/DTBO must not be packaged in kernel-only zip"
+            exit 1
+          fi
+          echo "DTB/DTBO not packaged; device copies are preserved"
           sha256sum "$ZIP"
 
       - name: Upload kernel image
